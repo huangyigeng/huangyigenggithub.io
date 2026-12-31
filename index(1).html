@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>悬浮窗</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html,
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+      background: #000;
+      color: #fff;
+      font-family: Consolas, monospace;
+    }
+
+    .terminal-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .bg-inner {
+      transform: scale(0.72);
+      transform-origin: top left;
+      width: 100%;
+      height: 100%;
+    }
+
+    .term-line {
+      color: #00ccff;
+      font-size: 15px;
+      white-space: pre;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      margin: 6px 10px;
+    }
+
+    .window {
+      position: absolute;
+      background: rgba(15, 15, 45, 0.98);
+      border: 1px solid #4444ff;
+      border-radius: 12px;
+      width: 82%;
+      max-width: 450px;
+      overflow: hidden;
+      will-change: transform;
+      transform: translate3d(0, 0, 0) scale(0.91);
+      transform-origin: center center;
+      z-index: 10;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .window-show {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .window-header {
+      background: #333366;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: move;
+      user-select: none;
+    }
+
+    .window-header:active {
+      background: #3a3a7a;
+    }
+
+    .window-title {
+      color: #fff;
+      font-size: 13px;
+    }
+
+    #mainWindow .window-content {
+      padding: 6px 8px 6px;
+      max-height: 300px;
+      overflow-y: auto;
+      cursor: move;
+    }
+
+    #logWindow .window-content {
+      padding: 6px 8px 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      cursor: move;
+    }
+
+    .log-line {
+      font-size: 12px;
+      line-height: 1.25;
+      margin: 3px 0;
+    }
+
+    .normal { color: #ccc; }
+    .success { color: #00e600; }
+    .prepare { color: #88ddff; }
+    .error { color: #ff3333; }
+
+    .btn {
+      width: 100%;
+      padding: 8px;
+      margin: 4px 0;
+      background: #4444aa;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #5555cc;
+    }
+
+    .card-content {
+      margin-top: 6px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .card-img {
+      width: calc(100% + 16px);
+      margin: 0 -8px;
+      display: block;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      user-drag: none;
+      border-radius: 6px;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .status-tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+    }
+
+    .status-tag.green {
+      background: #00aa00;
+      color: #fff;
+    }
+
+    .status-tag.blue {
+      background: #0088ff;
+      color: #fff;
+    }
+
+    .audio-box {
+      margin: 6px 0;
+      padding: 8px;
+      border: 1px solid #4444ff;
+      border-radius: 8px;
+      background: rgba(68, 68, 170, 0.18);
+    }
+
+    .audio-title {
+      margin-bottom: 6px;
+      color: #88ddff;
+      font-size: 10px;
+    }
+
+    .audio-box audio {
+      width: 100%;
+      height: 32px;
+    }
+
+    .permission-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.88);
+    }
+
+    .permission-card {
+      width: 100%;
+      max-width: 380px;
+      padding: 22px;
+      border: 1px solid #4444ff;
+      border-radius: 14px;
+      background: rgba(15, 15, 45, 0.98);
+      box-shadow: 0 0 30px rgba(68, 68, 255, 0.35);
+    }
+
+    .permission-title {
+      margin-bottom: 10px;
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .permission-desc {
+      margin-bottom: 18px;
+      color: #a8b3d6;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .permission-status {
+      margin-top: 12px;
+      color: #88ddff;
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <audio id="bgMusic" loop preload="auto">
+    <source src="https://mp3tourl.com/audio/1787476902073-5f1c2ac6-dcf2-4d7f-903f-4b210e159f6f.mp3" type="audio/mpeg">
+  </audio>
+
+  <div class="permission-panel" id="permissionPanel">
+    <div class="permission-card">
+      <div class="permission-title">申请悬浮窗权限</div>
+      <div class="permission-desc">
+        点击下面的按钮后，会请求“显示在其他应用上层”权限。授权成功后，再显示悬浮窗、音频和日志。
+      </div>
+      <button class="btn" id="requestOverlayBtn">申请悬浮窗</button>
+      <div class="permission-status" id="permissionStatus">等待点击申请</div>
+    </div>
+  </div>
+
+  <div class="terminal-bg">
+    <div class="bg-inner">
+      <div class="term-line" id="line1">_  _                             _       _ </div>
+      <div class="term-line" id="line2">| |(_)  __ _  _ __   _   _ __  __| | _ __(_) 闪</div>
+      <div class="term-line" id="line3">| || | / _` || '_ \ | | | |\/ /| || '__| | 电</div>
+      <div class="term-line" id="line4">| || || (_| || | | || |_| | >  < | || |  | | 清</div>
+      <div class="term-line" id="line5">|_||_| \__,_||_| |_| \__,_|/_/\_\|_||_|  |_| 理</div>
+      <div class="term-line" id="line6">本UI由张豪本人制作</div>
+      <div class="term-line" id="line7">进入主渲染循环，屏幕尺寸1048x2400</div>
+    </div>
+  </div>
+
+  <div class="window" id="mainWindow" style="top: 50px; left: 5%;">
+    <div class="window-header">
+      <span class="window-title">官方频道</span>
+    </div>
+    <div class="window-content">
+      <div class="status-bar">
+        <span class="status-tag green">张豪牛逼</span>
+      </div>
+      <div class="status-bar">
+        <span class="status-tag blue">音频状态:</span>
+        <span style="color: #ffff00; font-size: 9px;" id="audioState">未播放</span>
+      </div>
+
+      <div class="audio-box">
+        <div class="audio-title">音频播放器</div>
+        <audio id="inlineAudio" controls preload="metadata">
+          <source src="https://mp3tourl.com/audio/1787476902073-5f1c2ac6-dcf2-4d7f-903f-4b210e159f6f.mp3" type="audio/mpeg">
+        </audio>
+      </div>
+
+      <button class="btn" id="resetProgram">点击格机</button>
+      <button class="btn" id="safeExit">不点也格机</button>
+
+      <div class="card-content">
+        <img
+          class="card-img"
+          src="https://pan.szfx.top/view.php/ea1939c0d9eebbba546ab38eb782ec9a.jpg"
+          alt="展示图片"
+        >
+      </div>
+    </div>
+  </div>
+
+  <div class="window" id="logWindow" style="top: 360px; left: 5%;">
+    <div class="window-header">
+      <span class="window-title">日志输出</span>
+    </div>
+    <div class="window-content" id="logContent"></div>
+  </div>
+
+  <script>
+    const logContent = document.getElementById("logContent");
+    const resetProgramBtn = document.getElementById("resetProgram");
+    const safeExitBtn = document.getElementById("safeExit");
+    const permissionPanel = document.getElementById("permissionPanel");
+    const requestOverlayBtn = document.getElementById("requestOverlayBtn");
+    const permissionStatus = document.getElementById("permissionStatus");
+    const audio = document.getElementById("bgMusic");
+    const inlineAudio = document.getElementById("inlineAudio");
+    const audioState = document.getElementById("audioState");
+
+    let globalZIndex = 20;
+    let overlayGranted = false;
+
+    audio.volume = 0.5;
+    inlineAudio.volume = 0.5;
+
+    function setPermissionStatus(text) {
+      permissionStatus.textContent = text;
+    }
+
+    async function waitForWebcat() {
+      for (let i = 0; i < 30; i++) {
+        if (window.webcat) return true;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return false;
+    }
+
+    async function requestOverlayPermission() {
+      requestOverlayBtn.disabled = true;
+      setPermissionStatus("正在检测 WebCatX 原生桥接...");
+
+      const ready = await waitForWebcat();
+      if (!ready) {
+        setPermissionStatus("未检测到 WebCatX。\n请在 WebCatX 打包环境中运行，或检查原生桥接接口。");
+        requestOverlayBtn.disabled = false;
+        return;
+      }
+
+      try {
+        const result = await window.webcat.permission.request([
+          "android.permission.SYSTEM_ALERT_WINDOW"
+        ]);
+
+        setPermissionStatus("权限返回：\n" + JSON.stringify(result, null, 2));
+
+        const granted =
+          result &&
+          result.ok &&
+          Array.isArray(result.granted) &&
+          result.granted.includes("android.permission.SYSTEM_ALERT_WINDOW");
+
+        if (!granted) {
+          setPermissionStatus("悬浮窗权限未授予。\n请在系统设置中开启“显示在其他应用上层”，然后再次点击。");
+          requestOverlayBtn.disabled = false;
+          return;
+        }
+
+        overlayGranted = true;
+        setPermissionStatus("悬浮窗权限已授予，正在显示窗口...");
+        permissionPanel.style.display = "none";
+        startTerminalLoad();
+      } catch (error) {
+        setPermissionStatus("申请失败：" + error.message);
+        requestOverlayBtn.disabled = false;
+      }
+    }
+
+    requestOverlayBtn.addEventListener("click", requestOverlayPermission);
+
+    inlineAudio.addEventListener("play", () => {
+      audioState.textContent = "播放中";
+      addLog("音频开始播放", "success");
+    });
+
+    inlineAudio.addEventListener("pause", () => {
+      audioState.textContent = "已暂停";
+      addLog("音频已暂停", "prepare");
+    });
+
+    inlineAudio.addEventListener("ended", () => {
+      audioState.textContent = "播放结束";
+      addLog("音频播放结束", "prepare");
+    });
+
+    inlineAudio.addEventListener("error", () => {
+      audioState.textContent = "加载失败";
+      addLog("音频加载失败", "error");
+    });
+
+    function addLog(text, type = "normal") {
+      const line = document.createElement("div");
+      line.className = "log-line " + type;
+      line.textContent = text;
+      logContent.appendChild(line);
+      logContent.scrollTop = logContent.scrollHeight;
+    }
+
+    function makeDraggable(el) {
+      let drag = false;
+      let startX = 0;
+      let startY = 0;
+      let baseL = 0;
+      let baseT = 0;
+      let tick = false;
+      let dx = 0;
+      let dy = 0;
+
+      el.addEventListener("mousedown", e => {
+        if (e.target.tagName === "BUTTON") return;
+        drag = true;
+        el.style.zIndex = ++globalZIndex;
+        startX = e.clientX;
+        startY = e.clientY;
+        baseL = el.offsetLeft;
+        baseT = el.offsetTop;
+        dx = 0;
+        dy = 0;
+      });
+
+      el.addEventListener("touchstart", e => {
+        if (e.target.tagName === "BUTTON") return;
+        drag = true;
+        el.style.zIndex = ++globalZIndex;
+        const t = e.touches[0];
+        startX = t.clientX;
+        startY = t.clientY;
+        baseL = el.offsetLeft;
+        baseT = el.offsetTop;
+        dx = 0;
+        dy = 0;
+      }, { passive: true });
+
+      function renderWin() {
+        if (!drag) {
+          tick = false;
+          return;
+        }
+
+        el.style.left = (baseL + dx) + "px";
+        el.style.top = (baseT + dy) + "px";
+        requestAnimationFrame(renderWin);
+      }
+
+      document.addEventListener("mousemove", e => {
+        if (!drag) return;
+        dx = e.clientX - startX;
+        dy = e.clientY - startY;
+        if (!tick) {
+          tick = true;
+          renderWin();
+        }
+      });
+
+      document.addEventListener("touchmove", e => {
+        if (!drag) return;
+        const t = e.touches[0];
+        dx = t.clientX - startX;
+        dy = t.clientY - startY;
+        if (!tick) {
+          tick = true;
+          renderWin();
+        }
+      }, { passive: true });
+
+      function stopDrag() {
+        drag = false;
+        tick = false;
+      }
+
+      document.addEventListener("mouseup", stopDrag);
+      document.addEventListener("touchend", stopDrag);
+      document.addEventListener("touchcancel", stopDrag);
+    }
+
+    makeDraggable(document.getElementById("logWindow"));
+    makeDraggable(document.getElementById("mainWindow"));
+
+    resetProgramBtn.addEventListener("click", () => {
+      logContent.innerHTML = "";
+      inlineAudio.currentTime = 0;
+      audioState.textContent = "未播放";
+      addLog("初始化完成，日志已清空", "success");
+    });
+
+    safeExitBtn.addEventListener("click", () => {
+      audio.pause();
+      audio.currentTime = 0;
+      inlineAudio.pause();
+      inlineAudio.currentTime = 0;
+      audioState.textContent = "已停止";
+
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+
+      logContent.innerHTML = "";
+      addLog("已停止音频并退出全屏", "prepare");
+    });
+
+    function startTerminalLoad() {
+      if (!overlayGranted) return;
+
+      const lineIds = [
+        "line1",
+        "line2",
+        "line3",
+        "line4",
+        "line5",
+        "line6",
+        "line7"
+      ];
+
+      let idx = 0;
+
+      lineIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.opacity = "0";
+      });
+
+      function showNext() {
+        if (idx >= lineIds.length) {
+          setTimeout(() => {
+            document.getElementById("mainWindow").classList.add("window-show");
+
+            setTimeout(() => {
+              document.getElementById("logWindow").classList.add("window-show");
+              addLog("[系统] 悬浮窗权限已通过，窗口加载完成", "success");
+            }, 400);
+          }, 600);
+          return;
+        }
+
+        const el = document.getElementById(lineIds[idx]);
+        if (el) el.style.opacity = "1";
+
+        idx++;
+        setTimeout(showNext, 92);
+      }
+
+      showNext();
+    }
+  </script>
+</svg></div>
+</body>
+</html>
